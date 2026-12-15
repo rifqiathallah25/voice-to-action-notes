@@ -1,11 +1,12 @@
 """
 Modul app.py
 Titik masuk utama aplikasi web Streamlit "Voice-to-Action Notes".
-Mengatur antarmuka pengguna (UI), dual input audio, tampilan metrik,
+Mengatur antarmuka pengguna (UI) modern, dual input audio, tampilan metrik,
 riwayat sesi di `st.session_state`, fitur Chat with Audio, dan ekspor dokumen.
 """
 
 from datetime import datetime
+import html
 import uuid
 
 import streamlit as st
@@ -18,6 +19,138 @@ from ai_processor import (
 )
 from audio_handler import extract_audio_bytes
 from doc_exporter import export_to_docx, export_to_pdf
+
+
+def inject_custom_css() -> None:
+    """
+    Menyuntikkan CSS kustom agar tampilan aplikasi lebih modern, bersih, dan siap demo.
+    """
+    st.markdown(
+        """
+        <style>
+        /* Hero Header Banner */
+        .hero-banner {
+            background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 55%, #0EA5E9 100%);
+            padding: 1.8rem 2rem;
+            border-radius: 16px;
+            color: #FFFFFF;
+            margin-bottom: 1.25rem;
+            box-shadow: 0 10px 25px rgba(37, 99, 235, 0.18);
+        }
+        .hero-title {
+            font-size: 2rem;
+            font-weight: 800;
+            margin: 0 0 0.35rem 0;
+            letter-spacing: -0.02em;
+        }
+        .hero-subtitle {
+            font-size: 1rem;
+            opacity: 0.92;
+            margin: 0 0 1rem 0;
+        }
+        .hero-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        .hero-badge {
+            background: rgba(255, 255, 255, 0.18);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            padding: 0.25rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        /* Strip Alur 3 Langkah */
+        .step-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+        }
+        .step-card {
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 12px;
+            padding: 0.85rem 1rem;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+        }
+        .step-num {
+            color: #2563EB;
+            font-weight: 700;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            margin-bottom: 0.2rem;
+        }
+        .step-text {
+            color: #1E293B;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        /* Kartu Metrik */
+        div[data-testid="stMetric"] {
+            background-color: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            padding: 0.9rem 1rem;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+        }
+
+        /* Kartu Konten Notulen */
+        .note-card {
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 14px;
+            padding: 1.25rem 1.4rem;
+            margin-bottom: 1rem;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+        }
+        .summary-box {
+            background: #EFF6FF;
+            border-left: 4px solid #2563EB;
+            padding: 1rem 1.2rem;
+            border-radius: 0 12px 12px 0;
+            color: #1E293B;
+            line-height: 1.6;
+            margin-bottom: 1rem;
+        }
+        .keyword-pill {
+            display: inline-block;
+            background: #EFF6FF;
+            color: #1D4ED8;
+            border: 1px solid #BFDBFE;
+            padding: 0.28rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin: 0.2rem 0.35rem 0.2rem 0;
+        }
+        .action-card {
+            background: #F8FAFC;
+            border: 1px solid #E2E8F0;
+            border-left: 4px solid #0EA5E9;
+            border-radius: 10px;
+            padding: 0.75rem 1rem;
+            margin-bottom: 0.65rem;
+        }
+        .action-title {
+            font-weight: 700;
+            color: #0F172A;
+            margin-bottom: 0.25rem;
+        }
+        .action-meta {
+            font-size: 0.82rem;
+            color: #475569;
+        }
+        @media (max-width: 768px) {
+            .step-grid { grid-template-columns: 1fr; }
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def init_session_state() -> None:
@@ -49,24 +182,24 @@ def get_active_record() -> dict | None:
 def render_sidebar(keys_valid: bool, missing_keys: list[str]) -> None:
     """Merender sidebar berisi status API key dan daftar Riwayat Sesi."""
     with st.sidebar:
-        st.header("⚙️ Status Sistem")
+        st.markdown("### ⚙️ Status Sistem")
         if keys_valid:
             st.success("Groq Whisper & Gemini API siap digunakan.")
         else:
             st.error(f"API Key belum lengkap: {', '.join(missing_keys)}")
-            st.caption("Salin `.env.example` menjadi `.env` lalu isi API Key Anda.")
+            st.caption("Salin `.env.example` menjadi `.env` atau isi Streamlit Secrets.")
 
         st.divider()
-        st.header("🗂️ Riwayat Sesi")
+        st.markdown("### 🗂️ Riwayat Sesi")
         if not st.session_state.history:
             st.info("Belum ada notulen yang dibuat pada sesi ini.")
         else:
-            st.caption("Klik riwayat di bawah untuk membuka kembali tanpa memproses ulang audio:")
+            st.caption("Pilih riwayat untuk membuka ulang tanpa memproses audio kembali:")
             for item in reversed(st.session_state.history):
                 judul = item["notes"].get("judul_topik", "Notulen")
                 label = (
-                    f"📄 {judul[:32]}... ({item['meta']['created_at']})"
-                    if len(judul) > 32
+                    f"📄 {judul[:28]}... ({item['meta']['created_at']})"
+                    if len(judul) > 28
                     else f"📄 {judul} ({item['meta']['created_at']})"
                 )
                 is_active = item["id"] == st.session_state.active_note_id
@@ -127,32 +260,53 @@ def render_note_result(record: dict) -> None:
 
     # 3. Notulen Terstruktur 5 Bagian
     st.markdown("#### 1. Ringkasan Eksekutif")
-    st.info(notes.get("ringkasan_eksekutif", "-"))
+    ringkasan_safe = html.escape(notes.get("ringkasan_eksekutif", "-"))
+    st.markdown(f'<div class="summary-box">{ringkasan_safe}</div>', unsafe_allow_html=True)
 
-    c_left, c_right = st.columns(2)
+    c_left, c_right = st.columns(2, gap="medium")
     with c_left:
         st.markdown("#### 2. Poin-Poin Materi / Keputusan")
-        for poin in notes.get("poin_materi", []):
-            st.markdown(f"- {poin}")
+        poin_list = notes.get("poin_materi", [])
+        if poin_list:
+            poin_html = "".join(f"<li>{html.escape(str(p))}</li>" for p in poin_list)
+            st.markdown(
+                f'<div class="note-card"><ul style="margin:0; padding-left:1.2rem; line-height:1.6;">{poin_html}</ul></div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            st.caption("Tidak ada poin materi yang tercatat.")
 
     with c_right:
         st.markdown("#### 3. Daftar Tugas (Action Items)")
         action_items = notes.get("action_items", [])
         if not action_items:
-            st.caption("Tidak ada action item spesifik yang terdeteksi.")
+            st.markdown(
+                '<div class="note-card">Tidak ada action item spesifik yang terdeteksi.</div>',
+                unsafe_allow_html=True,
+            )
         else:
+            cards_html = ""
             for item in action_items:
-                st.markdown(
-                    f"- **{item.get('tugas', '-')}**  \n"
-                    f"  PIC: `{item.get('penanggung_jawab', 'Tidak disebutkan')}` | "
-                    f"Deadline: `{item.get('deadline', 'Tidak disebutkan')}`"
+                tugas = html.escape(str(item.get("tugas", "-")))
+                pj = html.escape(str(item.get("penanggung_jawab", "Tidak disebutkan")))
+                deadline = html.escape(str(item.get("deadline", "Tidak disebutkan")))
+                cards_html += (
+                    f'<div class="action-card">'
+                    f'<div class="action-title">{tugas}</div>'
+                    f'<div class="action-meta">👤 PIC: <b>{pj}</b> &nbsp;|&nbsp; 📅 Deadline: <b>{deadline}</b></div>'
+                    f'</div>'
                 )
+            st.markdown(cards_html, unsafe_allow_html=True)
 
     st.markdown("#### 4. Kata Kunci & Istilah Penting")
     keywords = notes.get("kata_kunci", [])
     if keywords:
-        st.write(" ".join([f"`#{kw}`" for kw in keywords]))
+        pills_html = "".join(
+            f'<span class="keyword-pill">#{html.escape(str(kw))}</span>' for kw in keywords
+        )
+        st.markdown(f"<div>{pills_html}</div>", unsafe_allow_html=True)
 
+    st.write("")
     with st.expander("📃 Lihat Transkrip Mentah (Groq Whisper)"):
         st.write(transcript)
 
@@ -196,13 +350,41 @@ def main() -> None:
         page_icon="🎙️",
         layout="wide",
     )
+    inject_custom_css()
     init_session_state()
 
     keys_valid, missing_keys = validate_api_keys()
     render_sidebar(keys_valid, missing_keys)
 
-    st.title("🎙️ Voice-to-Action Notes")
-    st.caption("Notulen Kuliah & Rapat Otomatis berbasis Groq Whisper + Google Gemini")
+    # Hero Banner
+    st.markdown(
+        """
+        <div class="hero-banner">
+            <div class="hero-title">🎙️ Voice-to-Action Notes</div>
+            <div class="hero-subtitle">Notulen Kuliah &amp; Rapat Otomatis berbasis AI — Rekam suara, ekstrak poin penting, dan ekspor dokumen dalam hitungan detik.</div>
+            <div class="hero-badges">
+                <span class="hero-badge">⚡ Groq Whisper Large v3 Turbo</span>
+                <span class="hero-badge">✨ Google Gemini Structured Notes</span>
+                <span class="hero-badge">📄 Instant PDF &amp; DOCX</span>
+            </div>
+        </div>
+        <div class="step-grid">
+            <div class="step-card">
+                <div class="step-num">Langkah 1</div>
+                <div class="step-text">Rekam langsung via mic atau unggah audio</div>
+            </div>
+            <div class="step-card">
+                <div class="step-num">Langkah 2</div>
+                <div class="step-text">Transkripsi &amp; susun 5 bagian notulen otomatis</div>
+            </div>
+            <div class="step-card">
+                <div class="step-num">Langkah 3</div>
+                <div class="step-text">Unduh PDF/Word atau tanya isi rekaman</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     if not keys_valid:
         st.warning(
