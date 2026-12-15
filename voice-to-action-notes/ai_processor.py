@@ -22,7 +22,7 @@ import streamlit as st
 load_dotenv()
 
 WHISPER_MODEL = "whisper-large-v3-turbo"
-GEMINI_MODEL = "gemini-2.5-flash"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 
 class ActionItemSchema(BaseModel):
